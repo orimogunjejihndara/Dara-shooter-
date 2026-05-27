@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Dara Shooter V4</title>
+<meta name=viewport content="width=device-width,initial-scale=1.0,user-scalable=no">
+<meta name=apple-mobile-web-app-capable content=yes>
+<meta name=apple-mobile-web-app-status-bar-style content=black-translucent>
+<style>body{margin:0;background:#000;overflow:hidden;touch-action:none}canvas{display:block}#hud{position:fixed;top:8px;left:8px;color:#fff;font:700 15px monospace;text-shadow:0 0 6px #000;z-index:5}#joy{position:fixed;bottom:25px;left:25px;width:110px;height:110px;background:#fff1;border:3px solid #fff4;border-radius:50%;z-index:5}#fire{position:fixed;bottom:35px;right:25px;width:90px;height:90px;background:#f002;border:3px solid #f00;border-radius:50%;z-index:5}#fire:active{background:#f006}#boss{position:fixed;top:40px;left:50%;transform:translateX(-50%);width:80%;height:8px;background:#333;border:1px solid #f00;display:none;z-index:5}#bossfill{height:100%;background:#f00;width:100%}</style>
+</head>
+<body>
+<canvas id=c></canvas>
+<div id=hud>SCORE:0 HP:100 WAVE:1 HIGH:0</div>
+<div id=boss><div id=bossfill></div></div>
+<div id=joy></div>
+<div id=fire></div>
+<script>
+let C=document.getElementById('c'),X=C.getContext('2d'),W,H,P={x:0,y:0,h:100,a:0,rf:0,sh:0},B=[],E=[],PW=[],S=0,WV=1,J={x:0,y:0,dx:0,dy:0},F=0,LS=0,BS=null,HS=+localStorage.getItem('daraHS')||0,AC,sz;
+function initAudio(){if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(AC&&AC.state=='suspended')AC.resume()}
+function beep(f,d,t){if(!AC)return;let o=AC.createOscillator(),g=AC.createGain();o.connect(g);g.connect(AC.destination);o.frequency.value=f;o.type=t||'square';g.gain.setValueAtTime(.1,AC.currentTime);g.gain.exponentialRampToValueAtTime(0.01,AC.currentTime+d);o.start();o.stop(AC.currentTime+d)}
+function rs(){W=C.width=innerWidth;H=C.height=innerHeight;P.x=W/2;P.y=H-80}rs();addEventListener('resize',rs);
+let jd=document.getElementById('joy'),fd=document.getElementById('fire');
+jd.ontouchstart=jd.ontouchmove=e=>{e.preventDefault();initAudio();let t=e.touches[0],r=jd.getBoundingClientRect(),x=t.clientX-r.left-55,y=t.clientY-r.top-55,m=Math.hypot(x,y);if(m>45){x=x/m*45;y=y/m*45}J.dx=x/45;J.dy=y/45};
+jd.ontouchend=()=>J.dx=J.dy=0;fd.ontouchstart=e=>{e.preventDefault();F=1;initAudio()};fd.ontouchend=()=>F=0;
+C.ontouchstart=e=>{if(e.target==C){initAudio();let t=e.touches[0];P.tx=t.clientX;P.ty=t.clientY;P.tm=1}};
+C.ontouchmove=e=>{if(P.tm){let t=e.touches[0];P.tx=t.clientX;P.ty=t.clientY}};C.ontouchend=()=>P.tm=0;
+function sp(){if(BS)return;if(WV%5==0&&!BS&&E.length==0){BS={x:W/2,y:60,h:200+WV*20,m:200+WV*20,vx:2,r:30,cd:0};document.getElementById('boss').style.display='block';beep(100,.5,'sawtooth')}else if(E.length<3+WV&&Math.random()<0.03){E.push({x:Math.random()*W,y:-20,vx:(Math.random()-.5)*1.5,vy:1+Math.random()*WV*.3,h:25+WV*3,r:12+WV*.5})}if(Math.random()<0.005)PW.push({x:Math.random()*W,y:-20,t:Math.random()<.5?'rf':'sh',r:10,vy:2})}
+function up(){if(P.tm){let dx=P.tx-P.x,dy=P.ty-P.y,dist=Math.hypot(dx,dy);if(dist>5){P.x+=dx/dist*4;P.y+=dy/dist*4}}else{P.x+=J.dx*5;P.y+=J.dy*5}P.x=Math.max(20,Math.min(W-20,P.x));P.y=Math.max(20,Math.min(H-20,P.y));let fr=P.rf>0?80:150;if(F&&performance.now()-P.a>fr){B.push({x:P.x,y:P.y-15,a:-1.57,v:10});P.a=performance.now();beep(800,.05)}if(P.rf>0)P.rf--;if(P.sh>0)P.sh--;B.forEach((b,i)=>{b.y+=Math.sin(b.a)*b.v;b.x+=Math.cos(b.a)*b.v;if(b.y<0||b.y>H||b.x<0||b.x>W)B.splice(i,1)});PW.forEach((p,i)=>{p.y+=p.vy;if(Math.hypot(P.x-p.x,P.y-p.y)<p.r+15){if(p.t=='rf')P.rf=300;if(p.t=='sh')P.sh=300;PW.splice(i,1);beep(1200,.1)}if(p.y>H+20)PW.splice(i,1)});if(BS){BS.x+=BS.vx;if(BS.x<BS.r||BS.x>W-BS.r)BS.vx*=-1;if(BS.cd>0)BS.cd--;else if(Math.random()<0.02){E.push({x:BS.x,y:BS.y+BS.r,vx:(Math.random()-.5)*3,vy:3,h:15,r:8});BS.cd=60}B.forEach((b,j)=>{if(Math.hypot(b.x-BS.x,b.y-BS.y)<BS.r+3){BS.h-=10;B.splice(j,1);beep(200,.05);if(BS.h<=0){S+=500;BS=null;WV++;document.getElementById('boss').style.display='none';beep(400,.3,'sawtooth')}}});if(Math.hypot(P.x-BS.x,P.y-BS.y)<BS.r+15&&P.sh==0){P.h-=20;BS.h-=5}document.getElementById('bossfill').style.width=BS.h/BS.m*100+'%'}E.forEach((e,i)=>{e.x+=e.vx;e.y+=e.vy;if(e.x<e.r||e.x>W-e.r)e.vx*=-1;if(e.y>H+50){E.splice(i,1);if(P.sh==0)P.h-=5}B.forEach((b,j)=>{if(Math.hypot(b.x-e.x,b.y-e.y)<e.r+3){E.splice(i,1);B.splice(j,1);S+=10;beep(600,.03}});if(Math.hypot(P.x-e.x,P.y-e.y)<e.r+15&&P.sh==0){P.h-=10;E.splice(i,1);beep(150,.1)}});if(!BS&&E.length==0&&S>LS){WV++;LS=S;if(WV%5!=0)beep(1000,.1)}if(S>HS){HS=S;try{localStorage.setItem('daraHS',HS)}catch(e){}}sp()}
+function dw(){X.fillStyle='#000';X.fillRect(0,0,W,H);for(let i=0;i<60;i++){X.fillStyle=`#fff${(Math.sin(i+S*.01)*.2+.2)*255|0}`;X.fillRect((i*37)%W,(i*71+S*.5)%H,1,1)}X.save();X.translate(P.x,P.y);if(P.sh>0){X.strokeStyle=`#0ff${P.sh/300*.8+.2}`;X.lineWidth=3;X.beginPath();X.arc(0,0,22,0,7);X.stroke()}X.fillStyle=P.rf>0?'#ff0':'#0f0';X.beginPath();X.arc(0,0,15,0,7);X.fill();X.fillRect(-3,-25,6,15);X.restore();X.fillStyle='#ff0';B.forEach(b=>{X.beginPath();X.arc(b.x,b.y,4,0,7);X.fill()});PW.forEach(p=>{X.fillStyle=p.t=='rf'?'#ff0':'#0ff';X.beginPath();X.arc(p.x,p.y,p.r,0,7);X.fill();X.fillStyle='#000';X.font='12px monospace';X.textAlign='center';X.fillText(p.t=='rf'?'R':'S',p.x,p.y+4)});if(BS){X.fillStyle=`hsl(${BS.h/BS.m*60},100%,50%)`;X.beginPath();X.arc(BS.x,BS.y,BS.r,0,7);X.fill();X.fillStyle='#000';X.beginPath();X.arc(BS.x-8,BS.y-5,4,0,7);X.arc(BS.x+8,BS.y-5,4,0,7);X.fill();X.strokeStyle='#000';X.lineWidth=3;X.beginPath();X.arc(BS.x,BS.y+5,10,0,3.14);X.stroke()}E.forEach(e=>{X.fillStyle=`hsl(${e.h*10},100%,50%)`;X.beginPath();X.arc(e.x,e.y,e.r,0,7);X.fill();X.fillStyle='#000';X.beginPath();X.arc(e.x-4,e.y-2,2,0,7);X.arc(e.x+4,e.y-2,2,0,7);X.fill()});document.getElementById('hud').textContent=`SCORE:${S} HP:${P.h} WAVE:${WV} HIGH:${HS}`;if(P.h<=0){X.fillStyle='rgba(0,0,0,.7)';X.fillRect(0,0,W,H);X.fillStyle='#fff';X.font='bold 40px monospace';X.textAlign='center';X.fillText('GAME OVER',W/2,H/2-20);X.font='20px monospace';X.fillText(`FINAL: ${S} HIGH: ${HS}`,W/2,H/2+20);X.fillText('TAP TO RESTART',W/2,H/2+50);if(!sz){sz=1;C.onclick=()=>location.reload()}return}requestAnimationFrame(lp)}
+function lp(){up();dw()}lp()
+</script>
+</body>
+</html>
